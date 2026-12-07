@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>skill-lens 报告</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-0: #f6f6f4;
+  --surface-1: #ffffff;
+  --border: #e3e3e0;
+  --grid: #ececea;
+  --text-primary: #191919;
+  --text-secondary: #666666;
+  --series-1: #257de0;   /* 自动触发 */
+  --series-2: #f47230;   /* 手动调用 */
+  --series-3: #00b894;   /* 点名触发 */
+  --series-4: #9b7ad8;   /* 连带调用 */
+  --status-good: #0aac23;
+  --status-warning: #fbb315;
+  --status-serious: #f18a59;
+  --status-critical: #dc3c3d;
+  --chip: #efefef;
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) .viz-root {
+    color-scheme: dark;
+    --surface-0: #111111; --surface-1: #191919; --border: #2e2e2e; --grid: #262626;
+    --text-primary: #efefef; --text-secondary: #9c9c9c;
+    --series-1: #338ced; --series-2: #e76624; --series-3: #00a888; --series-4: #a98be0; --chip: #2a2a2a;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+.viz-root { background: var(--surface-0); color: var(--text-primary); min-height: 100vh;
+  font: 14px/1.55 -apple-system, BlinkMacSystemFont, "Hiragino Sans", "PingFang SC", "Segoe UI", sans-serif; }
+header { background: var(--surface-1); border-bottom: 1px solid var(--border); padding: 14px 28px;
+  display: flex; gap: 20px; align-items: center; flex-wrap: wrap; position: sticky; top: 0; z-index: 5; }
+header h1 { font-size: 17px; margin: 0; font-weight: 650; }
+header .meta { color: var(--text-secondary); font-size: 12.5px; }
+nav { display: flex; gap: 4px; margin-left: auto; }
+nav button { border: 1px solid transparent; background: none; color: var(--text-secondary); padding: 6px 12px;
+  border-radius: 6px; cursor: pointer; font: inherit; }
+nav button.active { background: var(--chip); color: var(--text-primary); border-color: var(--border); }
+main { padding: 22px 28px 60px; max-width: 1240px; margin: 0 auto; }
+section { display: none; } section.active { display: block; }
+h2 { font-size: 15px; margin: 26px 0 10px; font-weight: 650; }
+h2:first-child { margin-top: 0; }
+.card { background: var(--surface-1); border: 1px solid var(--border); border-radius: 10px; padding: 16px 18px; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; }
+.tile .label { color: var(--text-secondary); font-size: 12.5px; }
+.tile .value { font-size: 28px; font-weight: 650; letter-spacing: -0.5px; margin-top: 2px; font-variant-numeric: tabular-nums; }
+.tile .sub { color: var(--text-secondary); font-size: 12px; margin-top: 2px; }
+.muted { color: var(--text-secondary); }
+.small { font-size: 12.5px; }
+.banner { border-radius: 8px; padding: 10px 14px; margin-bottom: 14px; font-size: 13px;
+  background: var(--surface-1); border: 1px solid var(--border); border-left: 4px solid var(--status-warning); }
+.banner.info { border-left-color: var(--series-1); }
+select, input[type=search] { font: inherit; color: var(--text-primary); background: var(--surface-1);
+  border: 1px solid var(--border); border-radius: 6px; padding: 5px 8px; }
+.filters { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
+.filters label { color: var(--text-secondary); font-size: 12.5px; display: flex; gap: 6px; align-items: center; }
+table { width: 100%; border-collapse: collapse; background: var(--surface-1); font-size: 13px; }
+.tablewrap { border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+th { text-align: left; font-weight: 600; color: var(--text-secondary); font-size: 12px; padding: 8px 10px;
+  border-bottom: 1px solid var(--border); white-space: nowrap; user-select: none; }
+th.sortable { cursor: pointer; } th.sortable:hover { color: var(--text-primary); }
+td { padding: 7px 10px; border-bottom: 1px solid var(--grid); vertical-align: top; }
+tr:last-child td { border-bottom: none; }
+tr.row { cursor: pointer; } tr.row:hover td { background: var(--chip); }
+tr.detail td { background: var(--surface-0); font-size: 12.5px; color: var(--text-secondary); white-space: pre-wrap; }
+td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; }
+.badge { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 11.5px; background: var(--chip);
+  color: var(--text-primary); white-space: nowrap; border: 1px solid var(--border); }
+.dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; }
+.lencell { display: inline-grid; grid-template-columns: 120px 48px 58px; gap: 8px; align-items: center; justify-items: end; }
+.lencell .tag { justify-self: start; font-size: 12px; }
+.lenbar { position: relative; width: 120px; height: 8px; background: var(--grid); border-radius: 4px; display: inline-block; vertical-align: middle; margin-right: 8px; }
+.lenbar i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--text-secondary); border-radius: 0 4px 4px 0; opacity: .55; }
+.lenbar.over i { background: var(--status-serious); opacity: 1; }
+.minibar { display: inline-flex; gap: 2px; height: 8px; vertical-align: middle; margin-right: 8px; }
+.minibar i { display: block; height: 8px; border-radius: 0 4px 4px 0; }
+.legend { display: flex; gap: 16px; font-size: 12.5px; color: var(--text-secondary); margin: 4px 0 10px; }
+.chart-row { display: grid; grid-template-columns: 230px 1fr 54px; gap: 10px; align-items: center; padding: 3px 0; }
+.chart-row .name { font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; }
+.chart-row .bars { display: flex; gap: 2px; height: 14px; }
+.chart-row .bars i { display: block; height: 14px; }
+.chart-row .bars i:last-child { border-radius: 0 4px 4px 0; }
+.chart-row .total { font-size: 12px; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.chart-row:hover .name { color: var(--text-primary); font-weight: 600; }
+#tip { position: fixed; pointer-events: none; background: var(--surface-1); color: var(--text-primary); border: 1px solid var(--border);
+  border-radius: 6px; padding: 6px 10px; font-size: 12px; box-shadow: 0 4px 14px rgba(0,0,0,.12); display: none; z-index: 20; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.status { font-weight: 600; white-space: nowrap; }
+.status.good { color: var(--status-good); } .status.bad { color: var(--status-critical); } .status.na { color: var(--text-secondary); }
+.delta-up::before { content: "▲ "; } .delta-down::before { content: "▼ "; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@media (max-width: 860px) { .grid2 { grid-template-columns: 1fr; } .chart-row { grid-template-columns: 140px 1fr 40px; } }
+.empty { padding: 26px; text-align: center; color: var(--text-secondary); }
+</style>
+</head>
+<body>
+<div class="viz-root">
+<header>
+  <h1>skill-lens</h1>
+  <label class="meta">快照 <select id="snapSel"></select></label>
+  <span class="meta" id="snapMeta"></span>
+  <nav>
+    <button data-tab="overview" class="active">概览</button>
+    <button data-tab="inventory">盘点</button>
+    <button data-tab="usage">使用记录</button>
+    <button data-tab="compare">对比</button>
+  </nav>
+</header>
+<main>
+  <section id="overview" class="active"></section>
+  <section id="inventory"></section>
+  <section id="usage"></section>
+  <section id="compare"></section>
+</main>
+<div id="tip"></div>
+</div>
+<script>
+const DATA = /*__DATA__*/null;
+const SNAPS = (DATA && DATA.snapshots) || [];
+const CRITERIA = (DATA && DATA.criteria) || {items: [], confirmed: false};
+let cur = SNAPS.length - 1;
+
+const VIS = {
+  "full": ["名字 + 描述", "模型可见，description 常驻上下文"],
+  "name-only": ["只有名字", "模型只看到名字"],
+  "manual": ["仅手动", "模型看不到，只能用斜杠命令调用"],
+  "off": ["关闭", "skillOverrides 设为 off"],
+  "denied": ["被拒绝", "permissions.deny 里有 Skill 规则"],
+  "plugin-disabled": ["插件停用", "所属插件被停用"],
+  "broken": ["损坏", "软链接失效或没有 SKILL.md"],
+  "not-in-claude": ["仅 Codex/Pi", "在 ~/.agents 里，但没有链接到 ~/.claude/skills"],
+};
+const SRC = {"personal": "个人", "synced": "claude.ai 同步", "plugin": "插件", "project": "项目", "agents-only": "~/.agents", "builtin": "内置", "other": "其他（仅见于实际清单）"};
+const METRICS = [
+  ["listing_chars_est", "常驻 description 总字数（估算）", "down"],
+  ["listing_tokens_est", "常驻 description（估算 token）", "down"],
+  ["listing_chars_actual", "常驻 description 总字数（实际清单）", "down"],
+  ["visible_actual", "模型可见（实际清单）", null],
+  ["visible_full", "模型可见（名字+描述）", null],
+  ["visible_name_only", "模型可见（只有名字）", null],
+  ["manual_only", "仅手动调用", null],
+  ["off_or_denied", "关闭 / 拒绝", null],
+  ["truncated", "description 被截断", "down"],
+  ["unused_visible", "模型可见但未被调用", "down"],
+  ["sessions", "分析的会话数", null],
+  ["calls_auto", "自动触发次数", null],
+  ["calls_named", "点名触发次数", null],
+  ["calls_manual", "手动调用次数", null],
+  ["calls_chained", "连带调用次数", null],
+  ["explicit_ratio", "明确调用比例", null],
+  ["misfires", "疑似误触发次数", "down"],
+  ["misfire_rate", "疑似误触发率", "down"],
+];
+
+const $ = (s, el = document) => el.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+const RATE_KEYS = new Set(["misfire_rate", "explicit_ratio"]);
+const fmt = (v, k) => v === null || v === undefined ? "—" : ((RATE_KEYS.has(k) || (typeof v === "number" && !Number.isInteger(v))) ? (v * 100).toFixed(1) + "%" : Number(v).toLocaleString("zh-CN"));
+const fmtTime = iso => iso ? new Date(iso).toLocaleString("zh-CN", {month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit"}) : "—";
+const tip = $("#tip");
+function showTip(e, html) { tip.innerHTML = html; tip.style.display = "block"; moveTip(e); }
+function moveTip(e) { tip.style.left = Math.min(e.clientX + 14, innerWidth - tip.offsetWidth - 8) + "px"; tip.style.top = (e.clientY + 14) + "px"; }
+function hideTip() { tip.style.display = "none"; }
+document.addEventListener("mousemove", e => { if (tip.style.display === "block") moveTip(e); });
+
+function tile(label, value, sub) {
+  return `<div class="card tile"><div class="label">${label}</div><div class="value">${value}</div>${sub ? `<div class="sub">${sub}</div>` : ""}</div>`;
+}
+
+// ---------------------------------------------------------------- overview
+function renderOverview(s) {
+  const m = s.metrics, u = s.usage, env = s.env;
+  const misfireCls = m.misfires ? "bad" : "good";
+  const win = u.window && u.window[0] ? `${fmtTime(u.window[0])} 〜 ${fmtTime(u.window[1])}` : "没有会话记录";
+  const cleanup = env.settings.cleanupPeriodDays;
+  $("#overview").innerHTML = `
+    ${CRITERIA.confirmed ? "" : `<div class="banner">成功标准（criteria.json）还没有确认。按约定，应该在看数据之前定好，再把 confirmed 改成 true。</div>`}
+    ${cleanup ? "" : `<div class="banner info">没有设置 cleanupPeriodDays，Claude Code 默认只保留约 30 天的会话记录。要做长期对比，可以在 ~/.claude/settings.json 里调大这个值。</div>`}
+    <div class="tiles">
+      ${tile("常驻 description（实际）", m.listing_chars_actual == null ? "—" : fmt(m.listing_chars_actual) + " 字", env.listing ? `模型实际看到 ${fmt(m.visible_actual)} 个 · 来自 ${fmtTime(env.listing.ts)} 的会话（<span class="mono" title="${esc(env.listing.cwd || "")}">${esc((env.listing.cwd || "").split("/").pop())}</span>）` : "会话记录里没有 skill_listing")}
+      ${tile("常驻 description（估算）", fmt(m.listing_chars_est) + " 字", `约 ${fmt(m.listing_tokens_est)} token · 合并了所有项目的项目 Skill`)}
+      ${tile("模型可见的 Skill", fmt(m.visible_full + m.visible_name_only), `名字+描述 ${m.visible_full} · 只有名字 ${m.visible_name_only} · 仅手动 ${m.manual_only}`)}
+      ${tile("分析的会话", fmt(m.sessions), win)}
+      ${tile("Skill 调用", fmt(m.calls_auto + m.calls_named + m.calls_manual + (m.calls_chained || 0)) + " 次",
+        `<span class="dot" style="background:var(--series-1)"></span>自动 ${m.calls_auto} · <span class="dot" style="background:var(--series-3)"></span>点名 ${m.calls_named} · <span class="dot" style="background:var(--series-2)"></span>手动 ${m.calls_manual} · <span class="dot" style="background:var(--series-4)"></span>连带 ${m.calls_chained ?? 0}`)}
+      ${tile("明确调用比例", fmt(m.explicit_ratio, "explicit_ratio"), "（手动 + 点名）÷ 全部调用")}
+      ${tile("疑似误触发", `<span class="status ${misfireCls}">${m.misfires ? "⚠ " : "✓ "}${fmt(m.misfires)}</span>`, `占自动触发的 ${fmt(m.misfire_rate, "misfire_rate")}`)}
+      ${tile("模型可见但未被调用", fmt(m.unused_visible), "在分析期间内一次都没有被调用")}
+      ${tile("description 被截断", fmt(m.truncated), "超过 1,536 字的部分模型看不到")}
+    </div>
+    <h2>判定规则</h2>
+    <div class="card small">${esc(s.rule.text)}</div>
+    <h2>环境</h2>
+    <div class="grid2">
+      <div class="card small">
+        <div><b>Claude Code 版本</b>：${Object.keys(env.claude_versions || {}).map(esc).join("、") || "—"}</div>
+        <div><b>模型</b>：${Object.entries(env.models || {}).map(([k, v]) => `${esc(k)}（${v}）`).join("、") || "—"}</div>
+        <div><b>备注</b>：${esc(s.note) || "—"}</div>
+        <div><b>扫描的项目</b>：${(env.projects_scanned || []).map(p => `<span class="mono">${esc(p)}</span>`).join("<br>") || "—"}</div>
+      </div>
+      <div class="card small">
+        <div><b>插件</b></div>
+        ${(env.plugins || []).map(p => `<div><span class="mono">${esc(p.key)}</span> ${esc(p.version || "")} ${p.enabled ? "" : '<span class="badge">停用</span>'}</div>`).join("") || "—"}
+        <div style="margin-top:6px"><b>skillOverrides</b>：<span class="mono">${esc(JSON.stringify(env.settings.skillOverrides || {}))}</span></div>
+      </div>
+    </div>`;
+}
+
+// ---------------------------------------------------------------- inventory
+let invSort = {key: "calls", dir: -1};
+function callTotal(e) { const c = e.calls || {}; return (c.auto || 0) + (c.named || 0) + (c.manual || 0) + (c.chained || 0); }
+function renderInventory(s) {
+  const sources = [...new Set(s.inventory.map(e => e.source))];
+  const vises = [...new Set(s.inventory.map(e => e.visibility))];
+  $("#inventory").innerHTML = `
+    <div class="filters">
+      <input type="search" id="invQ" placeholder="搜索名字或描述">
+      <label>来源 <select id="invSrc"><option value="">全部</option>${sources.map(x => `<option value="${x}">${SRC[x] || x}</option>`).join("")}</select></label>
+      <label>可见性 <select id="invVis"><option value="">全部</option>${vises.map(x => `<option value="${x}">${(VIS[x] || [x])[0]}</option>`).join("")}</select></label>
+      <label><input type="checkbox" id="invUnused"> 只看未被调用的</label>
+      <span class="muted small" id="invCount"></span>
+    </div>
+    <div class="legend"><span><span class="dot" style="background:var(--series-1)"></span>自动触发</span><span><span class="dot" style="background:var(--series-3)"></span>点名触发</span><span><span class="dot" style="background:var(--series-2)"></span>手动调用</span><span><span class="dot" style="background:var(--series-4)"></span>连带调用</span><span>点击一行查看 description 和路径</span></div>
+    <div class="tablewrap"><table><thead><tr>
+      <th class="sortable" data-k="name">Skill</th><th class="sortable" data-k="source">来源</th><th class="sortable" data-k="visibility">可见性</th>
+      <th class="sortable" data-k="desc">description 字数</th><th class="sortable" data-k="calls">调用</th><th class="sortable" data-k="last">最近使用</th>
+    </tr></thead><tbody id="invBody"></tbody></table></div>`;
+  ["invQ", "invSrc", "invVis", "invUnused"].forEach(id => $("#" + id).addEventListener("input", () => drawInv(s)));
+  document.querySelectorAll("#inventory th.sortable").forEach(th => th.addEventListener("click", () => {
+    invSort = {key: th.dataset.k, dir: invSort.key === th.dataset.k ? -invSort.dir : -1}; drawInv(s);
+  }));
+  drawInv(s);
+}
+function drawInv(s) {
+  const q = $("#invQ").value.toLowerCase(), src = $("#invSrc").value, vis = $("#invVis").value, unused = $("#invUnused").checked;
+  const maxCalls = Math.max(1, ...s.inventory.map(callTotal));
+  let rows = s.inventory.filter(e => (!q || (e.invoke_name + " " + e.description).toLowerCase().includes(q))
+    && (!src || e.source === src) && (!vis || e.visibility === vis) && (!unused || callTotal(e) === 0));
+  const key = {name: e => e.invoke_name, source: e => e.source, visibility: e => e.visibility, desc: e => e.desc_chars || 0, calls: callTotal, last: e => e.last_used || ""}[invSort.key];
+  rows.sort((a, b) => (key(a) > key(b) ? 1 : key(a) < key(b) ? -1 : 0) * invSort.dir);
+  $("#invCount").textContent = `${rows.length} / ${s.inventory.length} 个`;
+  $("#invBody").innerHTML = rows.map((e, i) => {
+    const c = e.calls || {}, cap = 1536, len = e.desc_chars || 0, over = len > cap;
+    const w = n => Math.max(n ? 3 : 0, Math.round(n / maxCalls * 110));
+    const counted = e.visibility === "full";
+    return `<tr class="row" data-i="${i}">
+      <td class="mono">${esc(e.invoke_name)}${e.symlink ? ' <span class="muted" title="软链接">↗</span>' : ""}</td>
+      <td>${SRC[e.source] || e.source}</td>
+      <td><span class="badge" title="${esc((VIS[e.visibility] || ["", ""])[1])}">${esc((VIS[e.visibility] || [e.visibility])[0])}</span>${e.override ? ` <span class="muted small">override: ${esc(e.override)}</span>` : ""}</td>
+      <td class="num"><span class="lencell"><span class="lenbar ${over ? "over" : ""}" title="${counted ? "常驻上下文" : "不常驻上下文"}"><i style="width:${Math.min(100, len / cap * 100)}%"></i></span><span>${fmt(len)}</span><span class="tag">${over && counted ? '<span class="status bad">截断</span>' : (counted ? "" : '<span class="muted">不常驻</span>')}</span></span></td>
+      <td class="num"><span class="minibar">${c.auto ? `<i style="width:${w(c.auto)}px;background:var(--series-1)"></i>` : ""}${c.named ? `<i style="width:${w(c.named)}px;background:var(--series-3)"></i>` : ""}${c.manual ? `<i style="width:${w(c.manual)}px;background:var(--series-2)"></i>` : ""}${c.chained ? `<i style="width:${w(c.chained)}px;background:var(--series-4)"></i>` : ""}</span>${callTotal(e) || '<span class="muted">0</span>'}</td>
+      <td class="num">${fmtTime(e.last_used)}</td></tr>
+      <tr class="detail" data-for="${i}" hidden><td colspan="6">${esc(e.description) || "（没有 description）"}${e.when_to_use ? "\n\nwhen_to_use: " + esc(e.when_to_use) : ""}
+路径：${esc(e.path)}${e.link_target ? "  →  " + esc(e.link_target) : ""}${e.plugin_key ? "\n插件：" + esc(e.plugin_key) : ""}
+自动 ${c.auto || 0} · 点名 ${c.named || 0} · 手动 ${c.manual || 0}${(c.subagent_auto || c.subagent_named) ? ` · subagent 内 ${(c.subagent_auto || 0) + (c.subagent_named || 0)}` : ""}</td></tr>`;
+  }).join("") || `<tr><td colspan="6" class="empty">没有符合条件的 Skill</td></tr>`;
+  document.querySelectorAll("#invBody tr.row").forEach(tr => tr.addEventListener("click", () => {
+    const d = $(`#invBody tr.detail[data-for="${tr.dataset.i}"]`); d.hidden = !d.hidden;
+  }));
+}
+
+// ---------------------------------------------------------------- usage
+function renderUsage(s) {
+  const used = s.inventory.filter(e => callTotal(e) > 0).sort((a, b) => callTotal(b) - callTotal(a));
+  const max = Math.max(1, ...used.map(callTotal));
+  const m = s.metrics;
+  const rows = used.map(e => {
+    const c = e.calls || {};
+    const seg = (n, color, label) => n ? `<i style="width:calc(${n / max * 100}% - 2px);background:${color}" data-tip="${esc(e.invoke_name)}<br>${label}：${n} 次"></i>` : "";
+    return `<div class="chart-row"><div class="name mono" title="${esc(e.invoke_name)}">${esc(e.invoke_name)}</div>
+      <div class="bars">${seg(c.auto, "var(--series-1)", "自动触发")}${seg(c.named, "var(--series-3)", "点名触发")}${seg(c.manual, "var(--series-2)", "手动调用")}${seg(c.chained, "var(--series-4)", "连带调用")}</div>
+      <div class="total">${callTotal(e)}</div></div>`;
+  }).join("");
+  const mis = s.usage.misfires || [];
+  $("#usage").innerHTML = `
+    <h2>各 Skill 的调用次数</h2>
+    <div class="legend"><span><span class="dot" style="background:var(--series-1)"></span>自动触发（模型自己决定）</span><span><span class="dot" style="background:var(--series-3)"></span>点名触发（你在消息里写了 /名字）</span><span><span class="dot" style="background:var(--series-2)"></span>手动调用（斜杠命令）</span><span><span class="dot" style="background:var(--series-4)"></span>连带调用（Skill 加载后、你发新消息前，模型又调用的）</span></div>
+    <div class="card">${rows || '<div class="empty">分析期间内没有 Skill 调用记录</div>'}</div>
+    <h2>疑似误触发 <span class="muted small">（${mis.length} 次 · 规则见“概览”）</span></h2>
+    <div class="tablewrap"><table><thead><tr><th>时间</th><th>规则</th><th>自动触发的 Skill</th><th>之后</th><th>触发前你说的话</th></tr></thead><tbody>
+    ${mis.map(f => `<tr><td class="num">${fmtTime(f.ts)}</td>
+      <td><span class="status bad">⚠ ${f.rule === "R1" ? "R1 被纠正" : "R2 被打断"}</span></td>
+      <td class="mono">${esc(f.skill)}</td><td class="mono">${f.then ? "→ " + esc(f.then) : "中断"}</td>
+      <td class="small muted">${esc(f.context) || "—"}</td></tr>`).join("") || `<tr><td colspan="5" class="empty">没有符合规则的记录</td></tr>`}
+    </tbody></table></div>
+    <h2>模型可见但未被调用 <span class="muted small">（${m.unused_visible} 个）</span></h2>
+    <div class="card"><div class="chips">${(m.unused_visible_list || []).map(n => `<span class="badge mono">${esc(n)}</span>`).join("") || '<span class="muted">没有</span>'}</div>
+    <div class="small muted" style="margin-top:10px">注意：通过 hook 生效的 Skill（比如 ponytail）不经过 Skill 工具调用，这里会显示为未被调用，并不代表没在起作用。<br>这些 Skill 的 description 一直占着上下文。用不上的话，可以在 Claude Code 里用 /skills 把它们设为 name-only、user-only 或 off（插件里的 Skill 要用 /plugin）。</div></div>
+    <h2>内置命令使用次数 <span class="muted small">（参考）</span></h2>
+    <div class="card"><div class="chips">${Object.entries(s.usage.builtin_cmds || {}).map(([k, v]) => `<span class="badge mono">/${esc(k)} × ${v}</span>`).join("") || '<span class="muted">没有</span>'}</div></div>`;
+  document.querySelectorAll("#usage [data-tip]").forEach(el => {
+    el.addEventListener("mouseenter", e => showTip(e, el.dataset.tip)); el.addEventListener("mouseleave", hideTip);
+  });
+}
+
+// ---------------------------------------------------------------- compare
+function renderCompare() {
+  if (SNAPS.length < 2) {
+    $("#compare").innerHTML = `<div class="card empty">只有一个快照。修改设置之后再运行一次 <span class="mono">skill_lens.py snapshot --note "修改后"</span>，这里就会显示前后对比。</div>`;
+    return;
+  }
+  const opts = SNAPS.map((s, i) => `<option value="${i}">${esc(s.id)}${s.note ? "（" + esc(s.note) + "）" : ""}</option>`).join("");
+  $("#compare").innerHTML = `
+    <div class="filters"><label>基线 <select id="cmpA">${opts}</select></label><label>对比 <select id="cmpB">${opts}</select></label></div>
+    <div id="cmpBody"></div>`;
+  $("#cmpA").value = 0; $("#cmpB").value = SNAPS.length - 1;
+  ["cmpA", "cmpB"].forEach(id => $("#" + id).addEventListener("input", drawCompare));
+  drawCompare();
+}
+function drawCompare() {
+  const A = SNAPS[+$("#cmpA").value], B = SNAPS[+$("#cmpB").value];
+  const crit = Object.fromEntries((CRITERIA.items || []).map(c => [c.metric, c]));
+  const rows = METRICS.map(([k, label, good]) => {
+    const a = A.metrics[k], b = B.metrics[k];
+    let delta = "—", cls = "";
+    if (typeof a === "number" && typeof b === "number") {
+      const d = b - a;
+      const isRate = RATE_KEYS.has(k);
+      const pct = a ? ` (${d > 0 ? "+" : ""}${(d / a * 100).toFixed(0)}%)` : "";
+      delta = d === 0 ? "0" : `${d > 0 ? "+" : ""}${isRate ? (d * 100).toFixed(1) + " pt" : d.toLocaleString("zh-CN")}${isRate ? "" : pct}`;
+      cls = d > 0 ? "delta-up" : d < 0 ? "delta-down" : "";
+    }
+    let judge = "";
+    const c = crit[k];
+    if (c) {
+      if (typeof a === "number" && typeof b === "number") {
+        const target = a * c.ratio;
+        const ok = c.op === "<=" ? b <= target : b >= target;
+        judge = `<span class="status ${ok ? "good" : "bad"}">${ok ? "✓ 达成" : "✗ 未达成"}</span> <span class="muted small">目标 ${c.op} ${RATE_KEYS.has(k) ? fmt(target, k) : fmt(Math.round(target))}</span>`;
+      } else judge = `<span class="status na">无法判断</span>`;
+    }
+    return `<tr><td>${label}</td><td class="num">${fmt(a, k)}</td><td class="num">${fmt(b, k)}</td><td class="num ${cls}">${delta}</td><td>${judge}</td></tr>`;
+  }).join("");
+
+  const ia = Object.fromEntries(A.inventory.map(e => [e.invoke_name + "|" + e.source, e]));
+  const ib = Object.fromEntries(B.inventory.map(e => [e.invoke_name + "|" + e.source, e]));
+  const changed = [], added = [], removed = [];
+  for (const [k, e] of Object.entries(ib)) {
+    if (!ia[k]) added.push(e);
+    else if (ia[k].visibility !== e.visibility) changed.push([ia[k], e]);
+  }
+  for (const [k, e] of Object.entries(ia)) if (!ib[k]) removed.push(e);
+
+  const envDiff = [];
+  const va = Object.keys(A.env.claude_versions || {})[0], vb = Object.keys(B.env.claude_versions || {})[0];
+  if (va !== vb) envDiff.push(`Claude Code 版本：${esc(va || "—")} → ${esc(vb || "—")}`);
+  const ma = Object.keys(A.env.models || {})[0], mb = Object.keys(B.env.models || {})[0];
+  if (ma !== mb) envDiff.push(`主要模型：${esc(ma || "—")} → ${esc(mb || "—")}`);
+  const pa = Object.fromEntries((A.env.plugins || []).map(p => [p.key, p])), pb = Object.fromEntries((B.env.plugins || []).map(p => [p.key, p]));
+  for (const k of new Set([...Object.keys(pa), ...Object.keys(pb)])) {
+    const x = pa[k], y = pb[k];
+    if (!x) envDiff.push(`新增插件：${esc(k)}`); else if (!y) envDiff.push(`移除插件：${esc(k)}`);
+    else if (x.version !== y.version || x.enabled !== y.enabled) envDiff.push(`插件 ${esc(k)}：${esc(x.version)}${x.enabled ? "" : "（停用）"} → ${esc(y.version)}${y.enabled ? "" : "（停用）"}`);
+  }
+  if (A.rule.version !== B.rule.version) envDiff.unshift(`<b>误触发判定规则版本不同（v${A.rule.version} → v${B.rule.version}），误触发相关指标不能直接比较</b>`);
+
+  $("#cmpBody").innerHTML = `
+    ${CRITERIA.confirmed ? "" : `<div class="banner">成功标准还没有确认（criteria.json 的 confirmed 是 false），下面的“达成 / 未达成”只作参考。</div>`}
+    ${envDiff.length ? `<div class="banner">两次快照之间环境有变化，对比结果会受影响：<br>${envDiff.join("<br>")}</div>` : `<div class="banner info">两次快照的 Claude Code 版本、主要模型、插件版本都相同。</div>`}
+    <div class="tablewrap"><table><thead><tr><th>指标</th><th>基线 ${esc(A.id)}</th><th>对比 ${esc(B.id)}</th><th>变化</th><th>成功标准</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <p class="small muted">使用记录类指标（调用次数、误触发等）受这两段时间里做了什么事情影响，只作参考；盘点类指标可以直接比较。</p>
+    <h2>可见性有变化的 Skill <span class="muted small">（${changed.length} 个）</span></h2>
+    <div class="tablewrap"><table><thead><tr><th>Skill</th><th>来源</th><th>之前</th><th>之后</th></tr></thead><tbody>
+    ${changed.map(([x, y]) => `<tr><td class="mono">${esc(y.invoke_name)}</td><td>${SRC[y.source] || y.source}</td><td>${esc((VIS[x.visibility] || [x.visibility])[0])}</td><td>${esc((VIS[y.visibility] || [y.visibility])[0])}</td></tr>`).join("") || `<tr><td colspan="4" class="empty">没有</td></tr>`}
+    </tbody></table></div>
+    <div class="grid2" style="margin-top:12px">
+      <div class="card"><b>新增</b>（${added.length}）<div class="chips" style="margin-top:8px">${added.map(e => `<span class="badge mono">${esc(e.invoke_name)}</span>`).join("") || '<span class="muted">没有</span>'}</div></div>
+      <div class="card"><b>移除</b>（${removed.length}）<div class="chips" style="margin-top:8px">${removed.map(e => `<span class="badge mono">${esc(e.invoke_name)}</span>`).join("") || '<span class="muted">没有</span>'}</div></div>
+    </div>`;
+}
+
+// ---------------------------------------------------------------- boot
+function renderAll() {
+  if (!SNAPS.length) { document.querySelector("main").innerHTML = `<div class="card empty">还没有快照。先运行 skill_lens.py snapshot。</div>`; return; }
+  const s = SNAPS[cur];
+  $("#snapMeta").textContent = `${s.created_at.replace("T", " ").slice(0, 16)}${s.note ? " · " + s.note : ""}`;
+  renderOverview(s); renderInventory(s); renderUsage(s); renderCompare();
+}
+$("#snapSel").innerHTML = SNAPS.map((s, i) => `<option value="${i}">${esc(s.id)}${s.note ? "（" + esc(s.note) + "）" : ""}</option>`).join("");
+$("#snapSel").value = cur;
+$("#snapSel").addEventListener("input", e => { cur = +e.target.value; renderAll(); });
+document.querySelectorAll("nav button").forEach(b => b.addEventListener("click", () => {
+  document.querySelectorAll("nav button").forEach(x => x.classList.toggle("active", x === b));
+  document.querySelectorAll("main section").forEach(x => x.classList.toggle("active", x.id === b.dataset.tab));
+}));
+renderAll();
+</script>
+</body>
+</html>
