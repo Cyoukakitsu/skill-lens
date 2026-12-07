@@ -25,11 +25,11 @@ from pathlib import Path
 SCHEMA_VERSION = 1
 DESC_CAP = 1536  # description + when_to_use 合计超过这个字数会被截断（官方文档）
 
-# 疑似误触发的判定规则。在看数据之前定死；要改的话同时把 RULE_VERSION 加 1。
-# v1 → v2（在看过 v1 的实际数据之后修改；v1 把流程内的连带调用误算成自动触发，R2 也没有时间限制）：
+# 疑似误触发的判定规则。在看数据之前定死；要改的话同时提升 RULE_VERSION（小改 1.1 → 1.2，大改 → 2.0）。
+# v1 → v1.1（在看过 v1 的实际数据之后修改；v1 把流程内的连带调用误算成自动触发，R2 也没有时间限制）：
 #   ① 新增“连带调用”：Skill 加载后、用户发出新消息之前，模型又调用的 Skill，不算自动触发，也不判定误触发
 #   ② R2 加时间窗：只算自动触发后 RULE_R2_MAX_SECONDS 秒之内的中断
-RULE_VERSION = 2
+RULE_VERSION = "1.1"
 RULE_WINDOW_USER_TURNS = 2
 RULE_R2_MAX_SECONDS = 120
 RULE_TEXT = (
